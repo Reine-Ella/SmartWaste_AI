@@ -1,0 +1,21 @@
+{
+  "classes": [
+    "cardboard",
+    "glass",
+    "metal",
+    "paper",
+    "plastic",
+    "trash"
+  ],
+  "model": "SmartWasteMobileNetV2",
+  "created_utc": "2026-11-25T14:19:03.888849+00:00",
+  "version": "baseline",
+  "evaluation": {
+    "accuracy": 0.80208,
+    "loss": 0.48645,
+    "precision_macro": 0.78459,
+    "recall_macro": 0.77011,
+    "f1_macro": 0.77502
+  },
+  "validation_f1_macro": 0.85794
+}

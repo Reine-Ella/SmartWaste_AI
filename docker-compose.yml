@@ -1,0 +1,23 @@
+services:
+  api:
+    build: .
+    environment:
+      SMARTWASTE_ADMIN_KEY: ${SMARTWASTE_ADMIN_KEY:-local-demo-key}
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+      - ./results:/app/results
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+  ui:
+    build: .
+    command: ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    environment:
+      SMARTWASTE_API_URL: http://api:8000
+    depends_on:
+      - api
+    volumes:
+      - ./results:/app/results:ro
+    ports:
+      - "8501:8501"
