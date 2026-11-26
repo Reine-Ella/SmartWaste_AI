@@ -16,7 +16,6 @@ data/train/
 data/val/
 data/test/
 data/incoming/
-results/
 *.zip
 *.log
 *.tmp
