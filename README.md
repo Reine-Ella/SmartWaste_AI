@@ -1,110 +1,308 @@
-# ♻️ SmartWaste AI — complete ML assignment starter implementation
+#  SmartWaste AI — Intelligent Waste Classification System
 
-A runnable end-to-end six-class image-classification application: **cardboard, glass, metal, paper, plastic, trash**. Includes dataset download and split, TensorFlow MobileNetV2 training, evaluation, FastAPI prediction, Streamlit UI, uploads, retraining job, monitoring, Docker Compose, Locust testing, notebook and tests.
+**End-to-end image classification | Deep learning | FastAPI | Streamlit | Docker | Load testing | Cloud deployment**
 
-> **Important:** The code, tests, and notebook are included, but **the real dataset and pretrained weights must be downloaded and the model must be trained locally**. This ZIP does **not** contain a trained model or validated accuracy results. It is not yet deployed to cloud. See `docs/GRADING_CHECKLIST.md` for what's left to demonstrate.
+SmartWaste AI is a six-class waste image classifier that combines a TensorFlow model with a FastAPI inference service and a Streamlit web interface. It supports image classification, dataset and model insights, administrator-controlled uploads and retraining, and performance testing with Locust. The frontend and backend have been deployed separately on Railway.
 
-## Windows local quick start (recommended Python 3.11, 64-bit)
+##  Live demo and submission links
 
-1. Extract the ZIP and open **PowerShell** in the `smartwaste_ai_complete` folder.
-2. Install Python 3.11 and verify: `py -3.11 --version`. Git is optional; Docker Desktop is required only later.
-3. Create/activate a virtual environment:
+| Resource | Link |
+| --- | --- |
+| **Live Streamlit application** | https://practical-flow-production-8c757f39.up.railway.app/|
+| **Live FastAPI documentation** | https://smartwasteai-production.up.railway.app/docs |
+| **Backend health check** | https://smartwasteai-production.up.railway.app/health |
+| **GitHub repository** | https://github.com/Reine-Ella/SmartWaste_AI |
+| **Demonstration video** | https://youtu.be/1oD7yy6J_mI |
 
-   ```powershell
-   py -3.11 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ```
 
-   If PowerShell blocks activation, use Command Prompt: `.venv\Scripts\activate.bat`, or call `.venv\Scripts\python.exe` directly.
-4. Install packages (TensorFlow is large and needs internet):
 
-   ```powershell
-   python -m pip install --upgrade pip
-   pip install -r requirements.txt
-   python -m scripts.check_setup
-   python -m pytest -q
-   ```
+## 1. Project objective
 
-5. Download **TrashNet** resized images (~41 MB), split reproducibly (70/15/15), and save to `data/`:
+Manual waste sorting is time-consuming and can be inconsistent. SmartWaste AI explores how image classification can help identify common waste materials, with an emphasis on a complete machine-learning workflow: data preparation, model training, evaluation, application integration, testing, and deployment.
 
-   ```powershell
-   python -m scripts.download_dataset
-   ```
+The model predicts one of six labels:
 
-   Official source: https://github.com/garythung/trashnet (dataset contains 6 classes). If automatic download is blocked, download `data/dataset-resized.zip` from that repository and follow `docs/DATASET_MANUAL.md`.
-6. Train a real model (initial run downloads MobileNetV2 weights):
+- `cardboard`
+- `glass`
+- `metal`
+- `paper`
+- `plastic`
+- `trash`
 
-   ```powershell
-   python -m src.train --epochs 8
-   ```
+This is a prototype for demonstration and experimentation, not a substitute for a certified industrial sorting system.
 
-   Wait for final output with `models/smartwaste_model.keras` (plus optional `.h5` export) and accuracy, loss, precision, recall and F1. **Do not expect any fixed accuracy; collect your actual results.** CPU training can be slow.
-7. **Terminal A** — Start prediction backend:
+## 2. Main features
 
-   ```powershell
-   uvicorn main:app --reload
-   ```
+- **Dashboard:** Model availability, uptime, prediction/request statistics, and recent latency.
+- **Predict:** Upload a JPG or PNG image to receive the predicted category and a model score.
+- **Model Insights:** Evaluation metrics, class distribution, brightness, saturation and edge-intensity summaries, confusion matrix, and training curves.
+- **Upload & Retrain:** Administrator-protected labeled-image upload and controlled candidate-model retraining.
+- **FastAPI:** Documented REST endpoints for health, status, prediction, image upload, and retraining.
+- **Docker:** Containerized application with Docker Compose configurations for local execution and load-balanced testing.
+- **Locust:** Load tests comparing different concurrent user counts and API replica counts.
+- **Railway:** Publicly accessible frontend and backend services.
 
-   Open http://127.0.0.1:8000/docs and http://127.0.0.1:8000/health .
-8. **Terminal B** — Start user interface (activate `.venv` in this terminal as well):
+## 3. Technology stack
 
-   ```powershell
-   streamlit run app.py
-   ```
+| Layer | Technology |
+| --- | --- |
+| Programming language | Python 3.11 |
+| Deep learning | TensorFlow / Keras |
+| Model architecture | MobileNetV2 (transfer learning) |
+| User interface | Streamlit |
+| REST API | FastAPI, Uvicorn |
+| Containerization | Docker, Docker Compose |
+| Load testing | Locust |
+| Reverse proxy for local multi-replica test | Nginx |
+| Cloud hosting | Railway |
+| Source control | Git and GitHub |
+| Analysis | Jupyter Notebook, Matplotlib and related Python tools |
 
-   Open http://localhost:8501 and test the **Predict**, **Dashboard**, **Upload & Retrain**, and **Model Insights** pages.
-9. In **Upload & Retrain**, enter local admin key `local-demo-key`, select correct label, upload actual photos, click **Save images** and then **Start retraining**. Check **Refresh status**. A candidate with worse validation F1 is rejected. The web API continues serving the baseline model while the retraining job is running.
-10. Start notebook: `jupyter notebook notebook/smartwaste_ai.ipynb`. Run cells sequentially to generate visualizations and demonstrate the model and evaluation. Notebook runs best after baseline training.
+## 4. Dataset and preparation
 
-## API endpoints
+The project uses the **TrashNet** dataset, attributed to **Gary Thung and Mindy Yang**: [original dataset repository](https://github.com/garythung/trashnet).
 
-| Endpoint | Method | Description |
-| --- | --- | --- |
-| `/health` | GET | Status / uptime |
-| `/status` | GET | Request stats, training job, model metadata |
-| `/predict` | POST | Multipart `file` image for prediction |
-| `/upload-training` | POST | Multipart `label` + repeated `files`; requires `X-Admin-Key` |
-| `/retrain?epochs=4` | POST | Launch background retraining; requires `X-Admin-Key` |
-| `/docs` | GET | Interactive Swagger UI |
+The download/preparation script performs a reproducible image-level split of approximately **70% training, 15% validation, and 15% testing**. The dataset consists of **2,527 images** across six categories.
 
-API file uploads max 8MB/image; 40 images per upload call. Only upload labeled, trusted content. For a real public deployment, add authenticated user accounts, rate limits, hardened upload storage and asynchronous job orchestration instead of this local demonstration backend.
+| Class | Training | Validation | Test | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Cardboard | 282 | 60 | 61 | 403 |
+| Glass | 350 | 75 | 76 | 501 |
+| Metal | 287 | 61 | 62 | 410 |
+| Paper | 415 | 89 | 90 | 594 |
+| Plastic | 337 | 72 | 73 | 482 |
+| Trash | 95 | 20 | 22 | 137 |
+| **Total** | **1,766** | **377** | **384** | **2,527** |
 
-## Docker (after model training)
+**Note:** The original class frequencies are imbalanced, especially the smaller `trash` class. The held-out test split should remain isolated from training and retraining. Near-duplicate or domain-related images may still influence real-world generalization.
+
+To download and prepare the dataset locally:
+
+```powershell
+python -m scripts.download_dataset
+```
+
+The original dataset images are not redistributed through this repository; follow the script and the dataset's usage conditions.
+
+## 5. Model and training
+
+SmartWaste AI uses **MobileNetV2 with transfer learning** to classify images into six categories. The training code includes image preparation/augmentation and model optimization techniques such as dropout, Adam optimization, early stopping, and learning-rate scheduling.
+
+To train locally after downloading the dataset:
+
+```powershell
+python -m src.train --epochs 8
+```
+
+The saved baseline model is loaded by the FastAPI service for inference. The model score returned for an individual prediction is **not the same thing as test-set accuracy**, and it should not be interpreted as a calibrated probability.
+
+## 6. Evaluation results
+
+The following results are from the baseline held-out test evaluation shown in the application's **Model Insights** section:
+
+| Metric | Result |
+| --- | ---: |
+| **Accuracy** | **80.2%** |
+| Macro precision | 78.5% |
+| Macro recall | 77.0% |
+| Macro F1-score | 77.5% |
+
+The notebook and `results/` directory include the following artifacts:
+
+| Artifact | Purpose |
+| --- | --- |
+| `results/baseline_evaluation.json` | Baseline evaluation values |
+| `results/dataset_counts.png` | Number of images by class and data split |
+| `results/brightness_by_class.png` | Average image brightness by class |
+| `results/saturation_by_class.png` | Average color saturation by class |
+| `results/edges_by_class.png` | Edge-intensity/texture proxy by class |
+| `results/confusion_matrix.png` | Classification errors and correct predictions |
+| `results/training_curves.png` | Training/validation accuracy and loss |
+
+**Interpretation:** The model achieves useful proof-of-concept performance, but performance varies by class. Confusion-matrix errors and the small `trash` sample size indicate opportunities for better data coverage and future improvements. Brightness, saturation, and edge intensity are descriptive statistics about the images; they do not establish which features the neural network relies on.
+
+### Sample inference
+
+A demonstrated plastic-bottle image was classified as **PLASTIC** with a **94.2% model score**. This represents the model output for that image, not its overall accuracy.
+
+## 7. Application architecture
+
+```text
+Browser
+   |
+   v
+Streamlit frontend (Railway: practical-flow)
+   |
+   | HTTPS API requests
+   v
+FastAPI backend (Railway: SmartWaste_AI)
+   |
+   +--> Image validation and preprocessing
+   +--> TensorFlow/Keras model inference
+   +--> Status and operational metrics
+   +--> Admin-authorized image uploads / candidate retraining
+```
+
+The public Streamlit service calls the separately deployed FastAPI service. The frontend displays the uploaded image, prediction result, confidence-style model score, and model insights.
+
+## 8. Run locally (Windows / PowerShell)
+
+### Requirements
+
+- Python **3.11** (64-bit recommended)
+- Git (for cloning)
+- Internet access to install packages and download the dataset/model weights as necessary
+- Docker Desktop (only for Docker-based execution)
+
+Clone and prepare the project:
+
+```powershell
+git clone https://github.com/Reine-Ella/SmartWaste_AI.git
+cd SmartWaste_AI
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+If PowerShell blocks environment activation, use a process-scoped execution policy or activate from Command Prompt. Avoid committing virtual-environment directories.
+
+If model weights and dataset files are not present, download the dataset and train the baseline model:
+
+```powershell
+python -m scripts.download_dataset
+python -m src.train --epochs 8
+```
+
+Start the backend in **Terminal A**:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+uvicorn main:app --reload
+```
+
+Start the frontend in **Terminal B**:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+streamlit run app.py
+```
+
+Local addresses:
+
+- Streamlit: `http://localhost:8501`
+- API documentation: `http://localhost:8000/docs`
+- Health endpoint: `http://localhost:8000/health`
+
+Run automated checks:
+
+```powershell
+python -m scripts.check_setup
+python -m pytest -q
+```
+
+Open the notebook:
+
+```powershell
+jupyter notebook notebook/smartwaste_ai.ipynb
+```
+
+Execute the notebook cells in order to reproduce the analyses and charts after the prerequisite data/model files are available.
+
+## 9. Docker deployment (local)
+
+After preparing the model, run:
 
 ```powershell
 docker compose up --build
 ```
 
-API: http://localhost:8000 . Streamlit: http://localhost:8501 . Model/data/results folders are mounted from your computer. The Dockerfile uses CPU TensorFlow; ensure sufficient RAM. **Do not expose the default demo key on the public internet**; set `SMARTWASTE_ADMIN_KEY` to a strong secret before running an externally accessible service.
+The standard Compose configuration serves the backend on port `8000` and Streamlit on port `8501`. It mounts model, data and results directories from the host for local development. For additional API replicas with an Nginx reverse proxy, consult `docker-compose.load.yml` and `docs/LOAD_TEST.md`; the standard Compose configuration is not intended to scale a port-bound API service directly.
 
-For multiple containers, use a separate load-balanced deployment (Kubernetes, Docker Swarm, or reverse proxy with multiple API replicas). `docker compose up --scale api=3` **alone won't work here** because the starter Compose file publishes port 8000 for its API service. See `docs/LOAD_TEST.md` for a runnable Nginx-based three-replica example and measurement plan.
+## 10. REST API endpoints
 
-## Project organization
+| Method | Route | Description |
+| --- | --- | --- |
+| `GET` | `/health` | Health status, model loaded state, uptime |
+| `GET` | `/status` | Operational statistics and model/retraining state |
+| `POST` | `/predict` | Predict class from multipart image upload (`file`) |
+| `POST` | `/upload-training` | Upload labeled training images (admin-protected) |
+| `POST` | `/retrain?epochs=4` | Start candidate retraining (admin-protected) |
+| `GET` | `/docs` | Interactive Swagger/OpenAPI documentation |
 
-- `src/preprocessing.py` — file validation and model input
-- `src/model.py` — pretrained MobileNetV2 + regularization + augmentation
-- `src/train.py` — dataset reading, early stopping, LR scheduling, training, metrics and model saving
-- `src/prediction.py` — prediction function
-- `src/retraining.py` — integrate new labeled images, train candidate and compare before promotion
-- `scripts/download_dataset.py` — acquire and split TrashNet once
-- `main.py` — Python FastAPI backend
-- `app.py` — Streamlit GUI with analytics and retraining
-- `locustfile.py` — Locust simulation
-- `notebook/smartwaste_ai.ipynb` — data preprocessing and 3 feature insights, evaluation and predictions
-- `results/` — generated evaluations and charts
-- `models/` — generated trained model + metadata
-- `docs/` — step-by-step demonstration and rubric checklist
+Admin endpoints require an `X-Admin-Key` header. Configure `SMARTWASTE_ADMIN_KEY` securely in the backend environment; **never commit the secret to Git, place it in this README, or expose it in a demonstration video.**
 
-## Evaluation and limitations
+## 11. Controlled retraining
 
-Model optimization: pretrained MobileNetV2 transfer learning, dropout, augmentation, Adam, early stopping, learning-rate reduction. Metrics: test accuracy, loss, macro precision, recall, F1 and confusion matrix; validation F1 is used for candidate promotion. Data are randomly split by image (fixed seed); this prevents exact filename overlap but not necessarily near-duplicate / source-domain leakage. A realistic external dataset would make for stronger evaluation.
+Administrators can submit verified labeled images to the correct class and request a candidate retraining run. The retraining workflow evaluates a candidate and compares its **validation macro F1-score** with the current model before promotion. A candidate that does not meet the promotion criterion is not automatically activated.
 
-Model confidence is a neural-network score, not a calibrated probability. Uploaded images must have correct class labels for retraining. Bulk retraining in this demonstration runs in a Python background thread and writes local files; a production service requires a queue, object storage, persistent job state and security hardening.
+The upload/retraining flow has been tested locally. Cloud retraining was initiated on Railway and shown to process training batches, but it placed substantial load on the limited backend resources, reducing inference responsiveness. **A completed, durable cloud retraining cycle is not claimed.** For the live demonstration, retraining controls are shown without launching a resource-intensive job.
 
-## Attribution
+**Deployment limitation:** Container-local downloaded datasets, uploaded images and newly trained model files are not durable across Railway restarts or redeployments unless persistent storage is configured. Reliable production retraining would require persistent object/volume storage and a separate background training worker or job queue.
 
-TrashNet: Gary Thung and Mindy Yang, https://github.com/garythung/trashnet . Review the dataset's permissions and third-party media requirements before public redistribution. Dataset is downloaded by the user, not redistributed in this ZIP.
+## 12. Locust performance testing
 
-## Submission
+Locust simulated concurrent calls to `POST /predict`. Five local experiments compared request latency, throughput, and failures at different user levels and API replica counts.
 
-Read `docs/GRADING_CHECKLIST.md` and `docs/VIDEO_SCRIPT.md`. Record the real operation of predictions and retraining **with camera on and clear audio**. Include hosted app URL if available, Locust test screenshots/results, repo URL, installation steps, notebook and trained model where file size permits. **Grade is not guaranteed.**
+| Experiment | Simulated users | API containers | Requests | Failed | Avg. response (ms) | P95 (ms) | Avg. RPS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 10 | 1 | 276 | 0 | 2,310 | 5,300 | 2.27 |
+| 2 | 50 | 1 | 416 | 0 | 7,852 | 25,000 | 3.47 |
+| 3 | 100 | 1 | 353 | 1 | 8,971 | 26,000 | 2.94 |
+| 4 | 100 | 2 | 322 | 0 | 30,761 | 63,000 | 2.69 |
+| 5 | 100 | 3 | 161 | 0 | 62,628 | 97,000 | 1.34 |
+
+**Finding:** In this laptop-based test environment, adding API containers did not improve latency or throughput for 100 simulated users. All containers shared limited host CPU/memory capacity, so resource contention is a plausible explanation. These are **environment-specific measurements**, not proof that horizontal scaling is generally ineffective. Test durations and offered load should be considered when comparing throughput.
+
+Supporting experiment notes are in [`docs/LOAD_TEST.md`](docs/LOAD_TEST.md); Locust output files are under `results/locust/`.
+
+## 13. Cloud deployment on Railway
+
+Two independent Railway services were deployed from the GitHub repository:
+
+| Service | Role | Public address |
+| --- | --- | --- |
+| `SmartWaste_AI` | FastAPI backend and model inference | https://smartwasteai-production.up.railway.app |
+| `practical-flow` | Streamlit user interface | https://practical-flow-production-8c757f39.up.railway.app |
+
+The frontend's API base URL points to the backend service. The backend loads the saved `.keras` model and exposes an API health endpoint. Model Insights metrics and charts are bundled with the frontend deployment.
+
+**Railway deployment notes:**
+
+- Backend start command: `uvicorn main:app --host 0.0.0.0 --port 8000` (or an equivalent configuration using Railway's port setting).
+- Frontend start command: `streamlit run app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true` (or an equivalent Railway-compatible configuration).
+- Set the frontend API URL and backend `SMARTWASTE_ADMIN_KEY` using Railway service variables; do not hard-code secrets.
+- Use the `/health` endpoint and the Streamlit Dashboard to verify model availability.
+- Large model retraining jobs may saturate CPU/memory and slow inference on a small instance.
+
+## 14. Repository structure
+
+```text
+SmartWaste_AI/
+├── app.py                       # Streamlit UI
+├── main.py                      # FastAPI service
+├── Dockerfile
+├── docker-compose.yml
+├── docker-compose.load.yml
+├── nginx.conf
+├── locustfile.py
+├── requirements.txt
+├── README.md
+├── src/                         # Model, training, preprocessing, prediction, retraining
+├── scripts/                     # Setup and dataset utilities
+├── notebook/
+│   └── smartwaste_ai.ipynb      # Exploration, evaluation and interpretation
+├── docs/                        # Additional documentation and load testing report
+├── tests/                       # Automated tests
+├── models/                      # Model files / metadata as available
+├── data/                        # Dataset folders (usually excluded from Git)
+└── results/                     # Evaluation charts, JSON results, Locust artifacts
+```
+
+## 15. Limitations and future improvements
+
+- **Class imbalance and generalization:** The smaller trash class and limited imagery may reduce generalization to real-world environments. Collect more diverse, independently sourced images.
+- **Prediction scores:** Model output scores are not necessarily calibrated confidence probabilities.
+- **Inference scalability:** Local load tests showed latency deterioration under higher concurrency; benchmark and optimize CPU allocation, model serving, batching, and worker strategy.
+- **Cloud retraining:** Move heavy training to a dedicated worker, persist datasets and model artifacts, and implement safe versioned model promotion/rollback.
+- **Security:** Replace demonstration-grade administrator controls with production authentication/authorization, rate limiting, upload validation and monitoring before wider public use.
